@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3-Team Clothing Battle (No Timer)</title>
+    <style>
+        :root {
+            --team1: #ff4757;
+            --team2: #2ed573;
+            --team3: #1e90ff;
+            --bg: #1e272e;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Arial Rounded MT Bold', 'Helvetica', sans-serif;
+            background-color: var(--bg);
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .game-wrapper {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .lane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-right: 3px solid rgba(255,255,255,0.1);
+            padding: 20px;
+            position: relative;
+        }
+
+        .lane-1 { background-color: rgba(255, 71, 87, 0.05); }
+        .lane-2 { background-color: rgba(46, 213, 115, 0.05); }
+        .lane-3 { background-color: rgba(30, 144, 255, 0.05); border-right: none; }
+
+        /* Real-time Scoring */
+        .score { font-size: 4rem; font-weight: bold; margin-bottom: 5px; text-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        .team-name { font-size: 1.5rem; letter-spacing: 2px; margin-bottom: 30px; opacity: 0.8; }
+
+        .emoji-box { font-size: 6rem; margin-bottom: 20px; }
+
+        .slots {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 40px;
+            min-height: 70px;
+        }
+
+        .slot {
+            width: 55px;
+            height: 65px;
+            border: 3px dashed rgba(255,255,255,0.3);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            background: rgba(0,0,0,0.2);
+        }
+
+        .pool {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            max-width: 85%;
+        }
+
+        /* Jiggly Letters */
+        .letter {
+            width: 55px;
+            height: 55px;
+            background: white;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: grab;
+            box-shadow: 0 5px 0 #999;
+            animation: jiggle 0.6s infinite ease-in-out alternate;
+        }
+
+        @keyframes jiggle {
+            0% { transform: rotate(-5deg) translateY(0); }
+            100% { transform: rotate(5deg) translateY(-4px); }
+        }
+
+        /* Final Winner UI */
+        #end-screen {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.95);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .winner-banner { 
+            font-size: 8rem; 
+            text-align: center; 
+            margin-bottom: 30px;
+            text-shadow: 0 0 30px rgba(255,255,255,0.4);
+            animation: bounce 1s infinite alternate;
+        }
+
+        @keyframes bounce {
+            from { transform: scale(1); }
+            to { transform: scale(1.1); }
+        }
+
+        button {
+            padding: 20px 50px;
+            font-size: 2rem;
+            background: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px #27ae60;
+        }
+
+        button:active { transform: translateY(3px); box-shadow: 0 3px #27ae60; }
+    </style>
+</head>
+<body>
+
+<div id="end-screen">
+    <div class="winner-banner" id="winner-name">TEAM RED WINS!</div>
+    <button onclick="location.reload()">REMATCH</button>
+</div>
+
+<div class="game-wrapper">
+    <!-- Team 1 -->
+    <div class="lane lane-1" id="lane-t1">
+        <div class="score" id="score-t1" style="color: var(--team1)">0</div>
+        <div class="team-name">TEAM RED</div>
+        <div class="emoji-box" id="emoji-t1">👕</div>
+        <div class="slots" id="slots-t1"></div>
+        <div class="pool" id="pool-t1"></div>
+    </div>
+
+    <!-- Team 2 -->
+    <div class="lane lane-2" id="lane-t2">
+        <div class="score" id="score-t2" style="color: var(--team2)">0</div>
+        <div class="team-name">TEAM GREEN</div>
+        <div class="emoji-box" id="emoji-t2">👕</div>
+        <div class="slots" id="slots-t2"></div>
+        <div class="pool" id="pool-t2"></div>
+    </div>
+
+    <!-- Team 3 -->
+    <div class="lane lane-3" id="lane-t3">
+        <div class="score" id="score-t3" style="color: var(--team3)">0</div>
+        <div class="team-name">TEAM BLUE</div>
+        <div class="emoji-box" id="emoji-t3">👕</div>
+        <div class="slots" id="slots-t3"></div>
+        <div class="pool" id="pool-t3"></div>
+    </div>
+</div>
+
+<script>
+    const wordBank = [
+        {w: "pants", e: "👖"}, {w: "sneakers", e: "👟"}, {w: "shorts", e: "🩳"},
+        {w: "t-shirt", e: "👕"}, {w: "socks", e: "🧦"}, {w: "dress", e: "👗"},
+        {w: "sweater", e: "🧥"}, {w: "skirt", e: "👗"}
+    ];
+
+    const WINNING_SCORE = 100; // First to 10 words wins
+
+    const state = {
+        t1: { score: 0, word: "", progress: 0 },
+        t2: { score: 0, word: "", progress: 0 },
+        t3: { score: 0, word: "", progress: 0 },
+        active: true
+    };
+
+    // Web Audio API for Chimes and Buzzers
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSfx(freq, type, dur) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+    }
+
+    function initLane(teamId) {
+        const item = wordBank[Math.floor(Math.random() * wordBank.length)];
+        state[teamId].word = item.w.toUpperCase();
+        state[teamId].progress = 0;
+
+        document.getElementById(`emoji-${teamId}`).innerText = item.e;
+        const slotsDiv = document.getElementById(`slots-${teamId}`);
+        const poolDiv = document.getElementById(`pool-${teamId}`);
+        
+        slotsDiv.innerHTML = '';
+        poolDiv.innerHTML = '';
+
+        [...state[teamId].word].forEach(char => {
+            const s = document.createElement('div');
+            s.className = 'slot';
+            // Automatically handle hyphens in "T-SHIRT"
+            if (char === '-') {
+                s.innerText = '-';
+                s.style.borderStyle = 'solid';
+            }
+            slotsDiv.appendChild(s);
+        });
+
+        // Mix only the alphabetical letters
+        const charsOnly = [...state[teamId].word].filter(c => c !== '-');
+        const scrambled = charsOnly.sort(() => Math.random() - 0.5);
+
+        scrambled.forEach(char => {
+            const l = document.createElement('div');
+            l.className = 'letter';
+            l.innerText = char;
+            l.draggable = true;
+            l.ondragstart = (e) => e.dataTransfer.setData("text", char);
+            poolDiv.appendChild(l);
+        });
+    }
+
+    function setupDragDrop(teamId) {
+        const lane = document.getElementById(`lane-${teamId}`);
+        lane.ondragover = (e) => e.preventDefault();
+        lane.ondrop = (e) => {
+            if(!state.active) return;
+            const letter = e.dataTransfer.getData("text");
+            
+            // Skip index if current slot is a hyphen
+            let currentIdx = state[teamId].progress;
+            if (state[teamId].word[currentIdx] === '-') {
+                state[teamId].progress++;
+                currentIdx++;
+            }
+
+            const correctLetter = state[teamId].word[currentIdx];
+
+            if (letter === correctLetter) {
+                playSfx(880, 'sine', 0.4); // Bell
+                const slots = document.getElementById(`slots-${teamId}`).children;
+                slots[currentIdx].innerText = letter;
+                slots[currentIdx].style.borderColor = "#2ecc71";
+                slots[currentIdx].style.borderStyle = "solid";
+                
+                // Remove letter from pool
+                const pool = document.getElementById(`pool-${teamId}`).children;
+                for(let l of pool) {
+                    if(l.innerText === letter && l.style.visibility !== 'hidden') {
+                        l.style.visibility = 'hidden';
+                        break;
+                    }
+                }
+
+                state[teamId].progress++;
+
+                // Check word completion
+                if (state[teamId].progress >= state[teamId].word.length) {
+                    state[teamId].score += 10;
+                    document.getElementById(`score-${teamId}`).innerText = state[teamId].score;
+                    
+                    if (state[teamId].score >= WINNING_SCORE) {
+                        endGame(teamId);
+                    } else {
+                        setTimeout(() => initLane(teamId), 500);
+                    }
+                }
+            } else {
+                playSfx(120, 'sawtooth', 0.3); // Buzz
+            }
+        };
+    }
+
+    function endGame(teamId) {
+        state.active = false;
+        const config = {
+            t1: { name: "TEAM RED", color: "var(--team1)" },
+            t2: { name: "TEAM GREEN", color: "var(--team2)" },
+            t3: { name: "TEAM BLUE", color: "var(--team3)" }
+        };
+        
+        const banner = document.getElementById('winner-name');
+        banner.innerText = config[teamId].name + " WINS!";
+        banner.style.color = config[teamId].color;
+        document.getElementById('end-screen').style.display = 'flex';
+    }
+
+    // Start
+    ['t1', 't2', 't3'].forEach(id => {
+        initLane(id);
+        setupDragDrop(id);
+    });
+</script>
+</body>
+</html>
